@@ -18,7 +18,16 @@ def list_maps(db: Session = Depends(get_db)) -> list[dict]:
     rows = db.scalars(
         select(MapVersion).where(MapVersion.store_id == settings.store_id).order_by(MapVersion.version.desc())
     ).all()
-    return [{"version": r.version, "active": r.active, "author": r.author} for r in rows]
+    return [
+        {
+            "version": r.version,
+            "active": r.active,
+            "author": r.author,
+            "map_id": r.doc.get("map_id", "legacy"),
+            "map_name": r.doc.get("map_name", "既有地圖"),
+        }
+        for r in rows
+    ]
 
 
 @router.get("/current")
@@ -74,6 +83,8 @@ def activate_map(version: int, db: Session = Depends(get_db), user: dict = Depen
     target = next((r for r in rows if r.version == version), None)
     if target is None:
         raise HTTPException(404, "no such version")
+    if len(target.doc.get("tracks") or []) > 1:
+        raise HTTPException(409, "即時追蹤目前只支援單軌地圖，多軌地圖可儲存與編輯")
     for r in rows:
         r.active = r.version == version
     db.flush()
