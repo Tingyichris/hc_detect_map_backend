@@ -119,3 +119,16 @@ def reconcile(session_id: int, reconciled_count: int, db: Session = Depends(get_
     row.discrepancy = (row.total_plates or 0) - reconciled_count
     db.flush()
     return {"id": row.id, "discrepancy": row.discrepancy}
+
+
+@router.delete("/{session_id}")
+def remove_closed_order(session_id: int, db: Session = Depends(get_db)) -> dict:
+    row = db.scalar(select(TableSession).where(
+        TableSession.id == session_id, TableSession.store_id == settings.store_id
+    ).with_for_update())
+    if row is None or row.status == "archived":
+        raise HTTPException(404, "找不到訂單")
+    if row.status != "closed":
+        raise HTTPException(409, "只能刪除已關桌訂單")
+    row.status = "archived"
+    return {"id": row.id, "status": row.status}

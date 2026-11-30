@@ -44,7 +44,7 @@ def ingest_pickup(body: PickupIn, db: Session = Depends(get_db)) -> dict:
     if not body.kitchen_removal and body.table_id:
         row.session_id = attach_to_open_session(db, body.store_id, body.table_id, body.ts)
         order = db.get(TableSession, row.session_id) if row.session_id is not None else None
-        if order is None or order.status == "closed":
+        if order is None or order.status != "open":
             row.review_status = "pending"
     db.add(row)
     db.flush()
