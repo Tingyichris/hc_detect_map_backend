@@ -1,4 +1,4 @@
-"""Versioned map CRUD. Saving a new version publishes the sushi/<store>/config/map signal."""
+"""Map CRUD with one editable record per map identity."""
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -9,21 +9,20 @@ from ..config_signal.publisher import publish_map_signal
 from ..models import MapVersion
 from ..settings import settings
 from .deps import get_db, require_user
+from .map_records import current_records, map_identity, map_rows
 
 router = APIRouter(prefix="/api/maps", tags=["maps"])
 
 
 @router.get("")
 def list_maps(db: Session = Depends(get_db)) -> list[dict]:
-    rows = db.scalars(
-        select(MapVersion).where(MapVersion.store_id == settings.store_id).order_by(MapVersion.version.desc())
-    ).all()
+    rows = current_records(map_rows(db)).values()
     return [
         {
             "version": r.version,
             "active": r.active,
             "author": r.author,
-            "map_id": r.doc.get("map_id", "legacy"),
+            "map_id": map_identity(r),
             "map_name": r.doc.get("map_name", "既有地圖"),
         }
         for r in rows
@@ -49,44 +48,66 @@ def get_map(version: int, db: Session = Depends(get_db)) -> dict:
             MapVersion.store_id == settings.store_id, MapVersion.version == version
         )
     )
-    if row is None:
+    if row is None or row.doc.get("_deleted"):
         raise HTTPException(404, "no such version")
     return {"version": row.version, "store_id": row.store_id, "active": row.active, **row.doc}
 
 
 @router.post("")
 def save_map(doc: dict, user: dict = Depends(require_user), db: Session = Depends(get_db)) -> dict:
-    last = db.scalar(
-        select(MapVersion.version)
-        .where(MapVersion.store_id == settings.store_id)
-        .order_by(MapVersion.version.desc())
-    )
-    version = (last or 0) + 1
-    row = MapVersion(
-        store_id=settings.store_id,
-        version=version,
-        active=False,
-        floorplan_image_id=doc.get("floorplan", {}).get("image_id", ""),
-        doc=doc,
-        author=user["sub"],
-    )
-    db.add(row)
+    map_id = doc.get("map_id") or "legacy"
+    if not isinstance(map_id, str) or len(map_id) > 64:
+        raise HTTPException(422, "地圖 ID 無效")
+    rows = map_rows(db, lock=True)
+    row = current_records(rows).get(map_id)
+    if row is not None and row.active and len(doc.get("tracks") or []) > 1:
+        raise HTTPException(409, "使用中的地圖須維持單軌，請先啟用另一張地圖")
+    version = (rows[0].version if rows else 0) + 1
+    if row is None:
+        row = MapVersion(store_id=settings.store_id, active=False)
+        db.add(row)
+    row.version = version
+    row.floorplan_image_id = doc.get("floorplan", {}).get("image_id", "")
+    row.doc = {key: value for key, value in doc.items() if key != "_deleted"}
+    row.doc = {**row.doc, "map_id": map_id}
+    row.author = user["sub"]
     db.flush()
-    return {"version": version, "active": False}
+    if row.active:
+        db.commit()
+        publish_map_signal(settings.store_id, version)
+    return {"version": version, "active": row.active}
+
+
+@router.delete("/{map_id}")
+def delete_map(map_id: str, db: Session = Depends(get_db), user: dict = Depends(require_user)) -> dict:
+    rows = [
+        row for row in map_rows(db, lock=True)
+        if map_identity(row) == map_id and not row.doc.get("_deleted")
+    ]
+    if not rows:
+        raise HTTPException(404, "找不到地圖")
+    if any(row.active for row in rows):
+        raise HTTPException(409, "請先啟用其他地圖")
+    for row in rows:
+        row.doc = {"map_id": map_id, "_deleted": True}
+        row.floorplan_image_id = ""
+    db.flush()
+    return {"deleted": map_id}
 
 
 @router.post("/{version}/activate")
 def activate_map(version: int, db: Session = Depends(get_db), user: dict = Depends(require_user)) -> dict:
-    rows = db.scalars(
-        select(MapVersion).where(MapVersion.store_id == settings.store_id)
-    ).all()
+    rows = map_rows(db, lock=True)
     target = next((r for r in rows if r.version == version), None)
     if target is None:
         raise HTTPException(404, "no such version")
+    if current_records(rows).get(map_identity(target)) is not target:
+        raise HTTPException(409, "只能啟用地圖的現行設定")
     if len(target.doc.get("tracks") or []) > 1:
         raise HTTPException(409, "即時追蹤目前只支援單軌地圖，多軌地圖可儲存與編輯")
     for r in rows:
         r.active = r.version == version
     db.flush()
+    db.commit()
     publish_map_signal(settings.store_id, version)
     return {"version": version, "active": True}
