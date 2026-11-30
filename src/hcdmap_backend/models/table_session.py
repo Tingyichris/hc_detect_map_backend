@@ -11,13 +11,13 @@ from .base import Base, StoreScoped
 class TableSession(Base, StoreScoped):
     """A seat-to-clear dining session at one table. Pickups accumulate against the open one."""
 
-    __tablename__ = "table_sessions"
+    __tablename__ = "order"
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    table_id: Mapped[str] = mapped_column(String(32), index=True)
+    table_id: Mapped[str] = mapped_column("t_id", String(32), index=True)
     status: Mapped[str] = mapped_column(String(16), default="open")     # open | closed
-    opened_at: Mapped[datetime] = mapped_column(DateTime)
-    closed_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
+    opened_at: Mapped[datetime] = mapped_column("opentime", DateTime)
+    closed_at: Mapped[datetime | None] = mapped_column("closetime", DateTime, default=None)
     close_reason: Mapped[str | None] = mapped_column(String(32))        # pos | manual | auto
 
     # Frozen at close: {class: count}, total, bill. Live sessions compute these on the fly.

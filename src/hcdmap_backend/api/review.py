@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from ..models import PickupEvent
 from ..settings import settings
+from ..sessions.lifecycle import session_at
 from .deps import get_db, require_user
 
 router = APIRouter(prefix="/api/review", tags=["review"], dependencies=[Depends(require_user)])
@@ -31,11 +32,14 @@ def queue(db: Session = Depends(get_db)) -> list[dict]:
 @router.post("/{pickup_id}/assign")
 def assign(pickup_id: int, table_id: str = Body(embed=True), db: Session = Depends(get_db)) -> dict:
     row = db.get(PickupEvent, pickup_id)
-    if row is None:
+    if row is None or row.store_id != settings.store_id:
         raise HTTPException(404, "no such pickup")
+    order = session_at(db, row.store_id, table_id, row.ts)
+    if order is None:
+        raise HTTPException(409, "該取盤時間沒有對應訂單")
     row.table_id = table_id
+    row.session_id = order.id
     row.review_status = "assigned"
-    # TODO: re-attach to that table's open session
     db.flush()
     return {"id": row.id, "table_id": table_id}
 
@@ -43,7 +47,7 @@ def assign(pickup_id: int, table_id: str = Body(embed=True), db: Session = Depen
 @router.post("/{pickup_id}/dismiss")
 def dismiss(pickup_id: int, db: Session = Depends(get_db)) -> dict:
     row = db.get(PickupEvent, pickup_id)
-    if row is None:
+    if row is None or row.store_id != settings.store_id:
         raise HTTPException(404, "no such pickup")
     row.review_status = "dismissed"
     row.session_id = None

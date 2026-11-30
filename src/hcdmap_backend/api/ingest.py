@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models import Anomaly, Camera, PickupEvent
+from ..models import Anomaly, Camera, PickupEvent, TableSession
 from ..schemas import AnomalyIn, CameraStatusIn, CheckpointCrossingsIn, PickupIn
 from ..settings import settings
 from ..sessions.lifecycle import attach_to_open_session
@@ -43,6 +43,9 @@ def ingest_pickup(body: PickupIn, db: Session = Depends(get_db)) -> dict:
     )
     if not body.kitchen_removal and body.table_id:
         row.session_id = attach_to_open_session(db, body.store_id, body.table_id, body.ts)
+        order = db.get(TableSession, row.session_id) if row.session_id is not None else None
+        if order is None or order.status == "closed":
+            row.review_status = "pending"
     db.add(row)
     db.flush()
     return {"status": "ok", "id": row.id, "review": row.review_status}
