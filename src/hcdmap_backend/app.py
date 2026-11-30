@@ -16,6 +16,7 @@ from .api import (
     pickups,
     review,
     sessions,
+    table_seats,
 )
 from .settings import settings
 
@@ -24,6 +25,7 @@ ROUTERS = (
     auth.router,
     maps.router,
     sessions.router,
+    table_seats.router,
     pickups.router,
     cameras.router,
     classes.router,
