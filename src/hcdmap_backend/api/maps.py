@@ -60,8 +60,6 @@ def save_map(doc: dict, user: dict = Depends(require_user), db: Session = Depend
         raise HTTPException(422, "地圖 ID 無效")
     rows = map_rows(db, lock=True)
     row = current_records(rows).get(map_id)
-    if row is not None and row.active and len(doc.get("tracks") or []) > 1:
-        raise HTTPException(409, "使用中的地圖須維持單軌，請先啟用另一張地圖")
     version = (rows[0].version if rows else 0) + 1
     if row is None:
         row = MapVersion(store_id=settings.store_id, active=False)
