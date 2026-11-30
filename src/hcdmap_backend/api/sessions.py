@@ -33,25 +33,6 @@ def list_sessions(status: str = "open", db: Session = Depends(get_db)) -> list[d
     ]
 
 
-@router.post("/{table_id}/open")
-def open_session(table_id: str, db: Session = Depends(get_db)) -> dict:
-    existing = db.scalar(
-        select(TableSession).where(
-            TableSession.store_id == settings.store_id,
-            TableSession.table_id == table_id,
-            TableSession.status == "open",
-        )
-    )
-    if existing:
-        return {"id": existing.id, "status": "already_open"}
-    row = TableSession(
-        store_id=settings.store_id, table_id=table_id, status="open", opened_at=datetime.utcnow()
-    )
-    db.add(row)
-    db.flush()
-    return {"id": row.id, "status": "open"}
-
-
 @router.post("/{table_id}/close")
 def close_session(
     table_id: str, reason: str = "manual", expected_id: int | None = None, db: Session = Depends(get_db)

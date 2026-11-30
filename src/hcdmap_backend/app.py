@@ -15,6 +15,7 @@ from .api import (
     maps,
     pickups,
     review,
+    session_open,
     sessions,
     table_seats,
 )
@@ -24,6 +25,7 @@ ROUTERS = (
     ingest.router,
     auth.router,
     maps.router,
+    session_open.router,
     sessions.router,
     table_seats.router,
     pickups.router,
