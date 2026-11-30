@@ -10,6 +10,8 @@ from sqlalchemy.pool import StaticPool
 from hcdmap_backend.api.deps import get_db
 from hcdmap_backend.app import create_app
 from hcdmap_backend.models import Base
+from hcdmap_backend.auth.accounts import password_hash
+from hcdmap_backend.models.user import User
 
 engine = create_engine(
     "sqlite://",
@@ -18,6 +20,9 @@ engine = create_engine(
 )
 TestSession = sessionmaker(bind=engine)
 Base.metadata.create_all(engine)
+with TestSession() as db:
+    db.add(User(username="tester", nickname="Tester", password=password_hash("test-password"), permission=1))
+    db.commit()
 
 
 def _override_db():
@@ -34,6 +39,12 @@ def client():
     app = create_app()
     app.dependency_overrides[get_db] = _override_db
     return TestClient(app)
+
+
+def auth_headers(client):
+    response = client.post("/api/auth/login", json={"username": "tester", "password": "test-password"})
+    assert response.status_code == 200
+    return {"Authorization": "Bearer " + response.json()["token"]}
 
 
 PICKUP = {
@@ -56,7 +67,7 @@ def test_same_event_id_posted_twice_creates_one_row(client):
     r2 = client.post("/api/ingest/pickups", json=PICKUP, headers=HEADERS)
     assert r1.json()["status"] == "ok"
     assert r2.json()["status"] == "duplicate"
-    rows = client.get("/api/pickups", headers={"Authorization": "Bearer u"}).json()
+    rows = client.get("/api/pickups", headers=auth_headers(client)).json()
     assert len([x for x in rows if x["gid"] == "p_000001"]) == 1
 
 
@@ -76,7 +87,7 @@ def test_camera_source_identity_is_split_for_registry_display(client):
     }
     response = client.post("/api/ingest/camera-status", json=payload, headers=HEADERS)
     assert response.status_code == 200
-    rows = client.get("/api/cameras", headers={"Authorization": "Bearer u"}).json()
+    rows = client.get("/api/cameras", headers=auth_headers(client)).json()
     row = next(item for item in rows if item["source_id"] == "pi-02/cam-1")
     assert row["pi_id"] == "pi-02"
     assert row["camera_id"] == "cam-1"
@@ -96,7 +107,7 @@ def test_snapshot_and_aoi_round_trip(client, tmp_path, monkeypatch):
         headers={**HEADERS, "Content-Type": "image/jpeg"},
     )
     assert uploaded.status_code == 200
-    user = {"Authorization": "Bearer u"}
+    user = auth_headers(client)
     fetched = client.get("/api/cameras/snapshot?source_id=pi-03%2Fcam-2", headers=user)
     assert fetched.content == image
     points = [[0.1, 0.1], [0.1, 0.9], [0.9, 0.9], [0.9, 0.1]]

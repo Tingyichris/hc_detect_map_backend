@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-from fastapi import Depends, Header, HTTPException, status
+from fastapi import Depends, Header, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from ..db import get_db
+from ..auth.accounts import session_user
 from ..settings import settings
 
 DbDep = Depends(get_db)
@@ -16,11 +17,13 @@ def require_service_token(authorization: str = Header(default="")) -> None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "bad service token")
 
 
-def require_user(authorization: str = Header(default="")) -> dict:
-    """Auth for frontend calls. STUB — wire to auth/tokens.py (JWT, roles floor|manager)."""
-    if not authorization:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "login required")
-    return {"sub": "dev", "role": "manager"}
+def require_user(
+    request: Request, authorization: str = Header(default=""), db: Session = Depends(get_db)
+) -> dict:
+    user = session_user(db, authorization)
+    if request.method not in {"GET", "HEAD", "OPTIONS"} and user.permission != 1:
+        raise HTTPException(403, "需要管理員權限")
+    return {"sub": user.username, "role": "manager" if user.permission == 1 else "viewer"}
 
 
 __all__ = ["get_db", "Session", "require_service_token", "require_user"]

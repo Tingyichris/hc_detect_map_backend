@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .api import (
     anomalies,
+    auth,
     cameras,
     classes,
     corrections,
@@ -20,6 +21,7 @@ from .settings import settings
 
 ROUTERS = (
     ingest.router,
+    auth.router,
     maps.router,
     sessions.router,
     pickups.router,
