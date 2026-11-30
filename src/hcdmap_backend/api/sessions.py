@@ -7,19 +7,12 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models import PickupEvent, PlateClass, TableSession
+from ..models import PickupEvent, TableSession
+from ..sessions.billing import open_counts, plate_prices, total_bill
 from ..settings import settings
 from .deps import get_db, require_user
 
 router = APIRouter(prefix="/api/sessions", tags=["sessions"], dependencies=[Depends(require_user)])
-
-
-def _bill(db: Session, counts: dict[str, int]) -> float:
-    prices = {
-        p.name: p.price
-        for p in db.scalars(select(PlateClass).where(PlateClass.store_id == settings.store_id))
-    }
-    return round(sum(prices.get(k, 0.0) * n for k, n in counts.items()), 2)
 
 
 @router.get("")
@@ -28,8 +21,16 @@ def list_sessions(status: str = "open", db: Session = Depends(get_db)) -> list[d
         select(TableSession).where(
             TableSession.store_id == settings.store_id, TableSession.status == status
         )
+        .order_by(TableSession.id.desc())
     ).all()
-    return [{"id": r.id, "table_id": r.table_id, "status": r.status, "opened_at": r.opened_at} for r in rows]
+    counts = open_counts(db, settings.store_id, [row.id for row in rows]) if status == "open" else {}
+    return [
+        {"id": row.id, "table_id": row.table_id, "status": row.status,
+         "opened_at": row.opened_at, "closed_at": row.closed_at,
+         "total_plates": counts[row.id][0] if row.id in counts else row.total_plates or 0,
+         "bill": counts[row.id][1] if row.id in counts else row.bill or 0}
+        for row in rows
+    ]
 
 
 @router.post("/{table_id}/open")
@@ -52,7 +53,9 @@ def open_session(table_id: str, db: Session = Depends(get_db)) -> dict:
 
 
 @router.post("/{table_id}/close")
-def close_session(table_id: str, reason: str = "manual", db: Session = Depends(get_db)) -> dict:
+def close_session(
+    table_id: str, reason: str = "manual", expected_id: int | None = None, db: Session = Depends(get_db)
+) -> dict:
     row = db.scalar(
         select(TableSession).where(
             TableSession.store_id == settings.store_id,
@@ -62,6 +65,8 @@ def close_session(table_id: str, reason: str = "manual", db: Session = Depends(g
     )
     if row is None:
         raise HTTPException(404, "no open session for that table")
+    if expected_id is not None and expected_id != row.id:
+        raise HTTPException(409, "訂單已變更")
     pickups = db.scalars(
         select(PickupEvent).where(
             PickupEvent.session_id == row.id, PickupEvent.kitchen_removal.is_(False)
@@ -73,7 +78,7 @@ def close_session(table_id: str, reason: str = "manual", db: Session = Depends(g
     # TODO: apply corrections rows on top of counts
     row.counts_by_class = counts
     row.total_plates = sum(counts.values())
-    row.bill = _bill(db, counts)
+    row.bill = total_bill(plate_prices(db, settings.store_id), counts)
     row.status = "closed"
     row.close_reason = reason
     row.closed_at = datetime.utcnow()
@@ -86,7 +91,7 @@ def close_session(table_id: str, reason: str = "manual", db: Session = Depends(g
 @router.get("/{session_id}")
 def get_session(session_id: int, db: Session = Depends(get_db)) -> dict:
     row = db.get(TableSession, session_id)
-    if row is None:
+    if row is None or row.store_id != settings.store_id:
         raise HTTPException(404, "no such session")
     pickups = db.scalars(select(PickupEvent).where(PickupEvent.session_id == session_id)).all()
     return {
@@ -108,7 +113,7 @@ def get_session(session_id: int, db: Session = Depends(get_db)) -> dict:
 @router.post("/{session_id}/reconcile")
 def reconcile(session_id: int, reconciled_count: int, db: Session = Depends(get_db)) -> dict:
     row = db.get(TableSession, session_id)
-    if row is None:
+    if row is None or row.store_id != settings.store_id:
         raise HTTPException(404, "no such session")
     row.reconciled_count = reconciled_count
     row.discrepancy = (row.total_plates or 0) - reconciled_count
