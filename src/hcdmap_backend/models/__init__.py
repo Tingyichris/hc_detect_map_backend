@@ -5,6 +5,7 @@ from .correction import Correction
 from .map import Floorplan, MapVersion
 from .pickup_event import PickupEvent
 from .plate_class import PlateClass
+from .table_seat import TableSeat
 from .table_session import TableSession
 
 __all__ = [
@@ -16,5 +17,6 @@ __all__ = [
     "MapVersion",
     "PickupEvent",
     "PlateClass",
+    "TableSeat",
     "TableSession",
 ]

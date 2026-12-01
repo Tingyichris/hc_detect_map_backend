@@ -10,6 +10,7 @@ from hcdmap_backend.api.deps import get_db
 from hcdmap_backend.app import create_app
 from hcdmap_backend.auth.accounts import password_hash
 from hcdmap_backend.models import Base
+from hcdmap_backend.models.table_seat import TableSeat
 from hcdmap_backend.models.user import User
 
 engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
@@ -20,6 +21,7 @@ with TestSession() as db:
         username="viewer", nickname="Viewer",
         password=password_hash("viewer-password"), permission=0,
     ))
+    db.add(TableSeat(store_id="store-001", code="8", name="8"))
     db.commit()
 
 

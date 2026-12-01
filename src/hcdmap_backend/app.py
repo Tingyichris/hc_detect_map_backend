@@ -18,6 +18,7 @@ from .api import (
     session_open,
     sessions,
     table_seats,
+    table_status,
 )
 from .settings import settings
 
@@ -27,6 +28,7 @@ ROUTERS = (
     maps.router,
     session_open.router,
     sessions.router,
+    table_status.router,
     table_seats.router,
     pickups.router,
     cameras.router,
