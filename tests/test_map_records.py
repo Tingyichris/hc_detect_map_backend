@@ -32,3 +32,21 @@ def test_overwrite_reload_and_delete(monkeypatch):
         assert [item["map_id"] for item in maps.list_maps(db)] == ["first"]
         recreated = maps.save_map({"map_id": "second"}, user, db)
         assert recreated["version"] > alternate["version"]
+
+
+def test_saving_replaces_older_rows_of_the_same_map(monkeypatch):
+    engine = create_engine("sqlite://")
+    MapVersion.__table__.create(engine)
+    monkeypatch.setattr(maps, "publish_map_signal", lambda store, revision: None)
+    user = {"sub": "editor"}
+    with Session(engine) as db:
+        db.add_all([
+            MapVersion(store_id="store-001", version=1, active=False, floorplan_image_id="",
+                       doc={}),
+            MapVersion(store_id="store-001", version=2, active=False, floorplan_image_id="",
+                       doc={"map_id": "legacy", "map_name": "既有地圖"}),
+        ])
+        db.flush()
+        maps.save_map({"map_id": "legacy", "map_name": "既有地圖"}, user, db)
+        assert db.scalar(select(func.count()).select_from(MapVersion)) == 1
+        assert [item["map_name"] for item in maps.list_maps(db)] == ["既有地圖"]

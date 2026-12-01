@@ -1,4 +1,7 @@
-"""Map CRUD with one editable record per map identity."""
+"""Map CRUD: one record per map, overwritten on every save (no version history).
+
+`version` stays as an internal, store-wide increasing revision so the fusion server's reload
+signal always carries a new number; deleted maps keep one tombstone row for that reason."""
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -69,6 +72,9 @@ def save_map(doc: dict, user: dict = Depends(require_user), db: Session = Depend
     row.doc = {key: value for key, value in doc.items() if key != "_deleted"}
     row.doc = {**row.doc, "map_id": map_id}
     row.author = user["sub"]
+    for older in rows:
+        if older is not row and map_identity(older) == map_id:
+            db.delete(older)
     db.flush()
     if row.active:
         db.commit()
@@ -86,9 +92,11 @@ def delete_map(map_id: str, db: Session = Depends(get_db), user: dict = Depends(
         raise HTTPException(404, "找不到地圖")
     if any(row.active for row in rows):
         raise HTTPException(409, "請先啟用其他地圖")
-    for row in rows:
-        row.doc = {"map_id": map_id, "_deleted": True}
-        row.floorplan_image_id = ""
+    newest, *older = sorted(rows, key=lambda row: row.version, reverse=True)
+    for row in older:
+        db.delete(row)
+    newest.doc = {"map_id": map_id, "_deleted": True}
+    newest.floorplan_image_id = ""
     db.flush()
     return {"deleted": map_id}
 
