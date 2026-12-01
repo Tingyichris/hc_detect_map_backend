@@ -80,6 +80,12 @@ Auth: user login (cookie/JWT), roles `floor` and `manager`.
 | `POST` | `/api/review/{id}/dismiss` | |
 | `POST` | `/api/corrections` | staff add/remove a plate on a table; `{table_id, delta, class, reason, user}` — always logged |
 | `GET`  | `/api/health` | pipeline health: broker, server heartbeat, per-Pi last-seen, processing lag |
+| `GET`  | `/api/table-seats/status` | every registered seat with its open order and bound cameras |
+| `GET`  | `/api/logs?category=&level=&q=&since=&until=&before_id=&limit=` | manager only; system log, newest first, `next_before_id` pages back |
+| `POST` | `/api/logs/client` | `{message, page, detail}` — frontend reports its own errors |
+
+`/api/sessions/{table_id}/open` returns 404 unless `table_id` is a registered seat code.
+Unhandled errors return `500 {"detail", "error_id"}`; the `error_id` is searchable in the system log.
 
 ## 3. `server → frontend` WebSocket  (`ws://<server>:8001/ws`)
 

@@ -40,6 +40,7 @@ Settings come from `HCDMAP_*` env vars (see `config/backend.example.toml` for th
 | `sessions/lifecycle.py` | session state machine; a pickup auto-attaches to the table's open session. |
 | `pos/` | `PosAdapter` interface + `ManualPosAdapter` (default: dashboard buttons). `RealPosAdapter` TBD. |
 | `config_signal/publisher.py` | paho-mqtt retained publish of the map-reload signal. |
+| `logs/` | `system_log` table: buffered writer, HTTP request/error middleware, MQTT plate/camera traffic listener (started in `__main__`). |
 | `auth/` | STUB — users (`floor` / `manager`), service token, WS token. `api/deps.py` currently accepts any header. |
 
 ## Rules

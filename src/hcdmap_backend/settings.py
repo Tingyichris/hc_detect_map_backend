@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     floorplan_dir: str = "data/floorplans"
     camera_snapshot_dir: str = "data/camera-snapshots"
     cors_origins: str = "http://localhost:5173"
+    log_retention_days: int = 7
+    log_mqtt: bool = True
 
     @property
     def cors_list(self) -> list[str]:

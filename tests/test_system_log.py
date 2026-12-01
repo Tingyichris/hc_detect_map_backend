@@ -1,0 +1,92 @@
+"""System log: MQTT lifecycle pairing, request/error logging and the manager-only query API."""
+from __future__ import annotations
+
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from hcdmap_backend.api.deps import get_db
+from hcdmap_backend.app import create_app
+from hcdmap_backend.auth.accounts import password_hash
+from hcdmap_backend.logs import writer
+from hcdmap_backend.logs.mqtt_listener import MqttTrafficLog
+from hcdmap_backend.models import Base, TableSeat
+from hcdmap_backend.models.user import User
+
+engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+TestSession = sessionmaker(bind=engine)
+Base.metadata.create_all(engine)
+with TestSession() as db:
+    for name, permission in (("boss", 1), ("floor", 0)):
+        db.add(User(username=name, nickname=name, password=password_hash(f"{name}-password-1"),
+                    permission=permission))
+    db.add(TableSeat(store_id="store-001", code="3", name="3"))
+    db.commit()
+
+
+def _override_db():
+    db = TestSession()
+    try:
+        yield db
+        db.commit()
+    finally:
+        db.close()
+
+
+def _client(name: str) -> tuple[TestClient, dict]:
+    app = create_app()
+    app.dependency_overrides[get_db] = _override_db
+
+    @app.get("/api/crash-for-test")
+    def crash():
+        raise RuntimeError("boom")
+
+    client = TestClient(app, raise_server_exceptions=False)
+    login = {"username": name, "password": f"{name}-password-1"}
+    token = client.post("/api/auth/login", json=login).json()["token"]
+    return client, {"Authorization": "Bearer " + token}
+
+
+def test_mqtt_exit_is_paired_with_its_entry():
+    writer._buffer.clear()
+    traffic = MqttTrafficLog()
+    topic = "sushi/pi-a/events/cam-2"
+    traffic.handle(topic, b'{"event":"entry","plate_id":7,"class":"yellow"}', 100.0)
+    traffic.handle(topic, b'{"event":"exit","plate_id":7,"class":"yellow"}', 104.5)
+    traffic.handle("sushi/pi-a/status/cam-2", b'{"state":"offline","reason":"lwt"}', 105.0)
+    entry, left, status = list(writer._buffer)
+    assert entry["message"] == "cam-2 盤子 #7（yellow） 進入"
+    assert left["detail"]["entered_at"] == 100.0 and left["detail"]["duration_s"] == 4.5
+    assert (status["level"], status["message"]) == ("warn", "cam-2 鏡頭離線")
+
+
+def test_actions_and_crashes_are_logged_and_readable_by_managers_only():
+    writer._buffer.clear()
+    client, headers = _client("boss")
+    assert client.post("/api/sessions/3/open", headers=headers).status_code == 200
+    client.get("/api/sessions", headers=headers)
+    crashed = client.get("/api/crash-for-test", headers=headers)
+    assert crashed.status_code == 500 and crashed.json()["error_id"]
+    writer.flush(TestSession)
+
+    logs = client.get("/api/logs", headers=headers).json()["items"]
+    messages = [row["message"] for row in logs]
+    assert any(m.startswith("POST /api/sessions/3/open → 200") for m in messages)
+    assert not any(m.startswith("GET /api/sessions ") for m in messages)
+    errors = client.get("/api/logs?category=error", headers=headers).json()["items"]
+    assert errors[0]["detail"]["error_id"] == crashed.json()["error_id"]
+    opened = next(row for row in logs if "/open" in row["message"])
+    assert opened["detail"]["user"] == "boss"
+
+    viewer, viewer_headers = _client("floor")
+    assert viewer.get("/api/logs", headers=viewer_headers).status_code == 403
+
+
+def test_frontend_errors_are_recorded():
+    writer._buffer.clear()
+    client, headers = _client("floor")
+    body = {"message": "TypeError: x is undefined", "page": "/orders"}
+    assert client.post("/api/logs/client", json=body, headers=headers).status_code == 204
+    [row] = [row for row in writer._buffer if row["category"] == "client"]
+    assert row["source"] == "/orders" and row["detail"]["user"] == "floor"

@@ -5,6 +5,7 @@ from .correction import Correction
 from .map import Floorplan, MapVersion
 from .pickup_event import PickupEvent
 from .plate_class import PlateClass
+from .system_log import SystemLog
 from .table_seat import TableSeat
 from .table_session import TableSession
 
@@ -17,6 +18,7 @@ __all__ = [
     "MapVersion",
     "PickupEvent",
     "PlateClass",
+    "SystemLog",
     "TableSeat",
     "TableSession",
 ]

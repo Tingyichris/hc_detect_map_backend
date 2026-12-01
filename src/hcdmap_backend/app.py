@@ -12,6 +12,7 @@ from .api import (
     floorplans,
     health,
     ingest,
+    logs,
     maps,
     pickups,
     review,
@@ -20,6 +21,7 @@ from .api import (
     table_seats,
     table_status,
 )
+from .logs import http as http_logging
 from .settings import settings
 
 ROUTERS = (
@@ -38,11 +40,13 @@ ROUTERS = (
     corrections.router,
     floorplans.router,
     health.router,
+    logs.router,
 )
 
 
 def create_app() -> FastAPI:
     app = FastAPI(title="hcdmap-backend", version="0.1.0")
+    http_logging.install(app)  # inside CORS, so error responses still carry CORS headers
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_list,
