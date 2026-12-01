@@ -74,7 +74,8 @@ def test_actions_and_crashes_are_logged_and_readable_by_managers_only():
     messages = [row["message"] for row in logs]
     assert any(m.startswith("POST /api/sessions/3/open → 200") for m in messages)
     assert not any(m.startswith("GET /api/sessions ") for m in messages)
-    errors = client.get("/api/logs?category=error", headers=headers).json()["items"]
+    error_id = crashed.json()["error_id"]
+    errors = client.get(f"/api/logs?q={error_id}", headers=headers).json()["items"]
     assert errors[0]["detail"]["error_id"] == crashed.json()["error_id"]
     opened = next(row for row in logs if "/open" in row["message"])
     assert opened["detail"]["user"] == "boss"

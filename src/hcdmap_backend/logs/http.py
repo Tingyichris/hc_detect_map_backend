@@ -44,7 +44,7 @@ def install(app: FastAPI) -> None:
             response = await call_next(request)
         except Exception as error:  # noqa: BLE001 - turn every crash into a logged JSON 500
             error_id = uuid.uuid4().hex[:8]
-            record("error", "error", path, f"{method} {path} 發生未處理錯誤：{error}", {
+            record("error", "error", path, f"[{error_id}] {method} {path} 未處理錯誤：{error}", {
                 "error_id": error_id, "method": method, "query": str(request.url.query),
                 "user": getattr(request.state, "username", None),
                 "traceback": traceback.format_exc(limit=20),
