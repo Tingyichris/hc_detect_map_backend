@@ -80,6 +80,7 @@ Auth: user login (cookie/JWT), roles `floor` and `manager`.
 | `POST` | `/api/review/{id}/dismiss` | |
 | `POST` | `/api/corrections` | staff add/remove a plate on a table; `{table_id, delta, class, reason, user}` — always logged |
 | `GET`  | `/api/health` | pipeline health: broker, server heartbeat, per-Pi last-seen, processing lag |
+| `POST` / `PATCH` / `DELETE` | `/api/table-seats[/{id}]` | manager only; `{code}`. A rename moves orders, pickups, corrections and map cameras to the new number (409 while the seat is open); delete is refused while the seat is open or bound to a camera |
 | `GET`  | `/api/table-seats/status` | every registered seat with its open order and bound cameras |
 | `GET`  | `/api/logs?category=&level=&q=&since=&until=&before_id=&limit=` | manager only; system log, newest first, `next_before_id` pages back |
 | `POST` | `/api/logs/client` | `{message, page, detail}` — frontend reports its own errors |

@@ -44,7 +44,7 @@ def seat_status(db: Session = Depends(get_db)) -> list[dict]:
         order = orders.get(seat.code)
         plates, bill = totals.get(order.id, (0, 0.0)) if order else (0, 0.0)
         result.append({
-            "id": seat.id, "code": seat.code, "name": seat.name,
+            "id": seat.id, "code": seat.code,
             "cameras": cameras.get(seat.code, []),
             "order": order and {
                 "id": order.id, "opened_at": order.opened_at, "total_plates": plates, "bill": bill,
