@@ -33,6 +33,7 @@ class AnomalyIn(BaseModel):
         "clock_skew",
         "bad_payload",
         "belt_stopped",
+        "track_lost",
     ]
     camera_id: str | None = None
     detail: str = ""
