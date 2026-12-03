@@ -16,7 +16,7 @@ NOT_BILLED = {
     "turn": "在轉彎段消失，不記帳",
     "no_table": "該段沒有綁桌號，不記帳",
 }
-RESTARTS = {"start": "融合伺服器啟動", "reset": "手動清空追蹤狀態", "map": "地圖更新"}
+RESTARTS = {"start": "融合伺服器啟動", "reset": "手動清空追蹤狀態"}
 
 _recent: deque[str] = deque(maxlen=RECENT_BATCHES)
 
@@ -66,6 +66,8 @@ def describe(item: dict) -> tuple[str, str]:
             )
         reason = NOT_BILLED.get(item.get("reason"), item.get("reason"))
         return "warn", f"{gid}（{item.get('class')}）在 {route} 消失：{reason}"
+    if kind == "map":
+        return "warn", f"地圖換成 v{item.get('map_version')}，追蹤中的盤子保留"
     if kind == "restart":
         version = f" v{item['map_version']}" if item.get("map_version") is not None else ""
         why = RESTARTS.get(item.get("reason"), item.get("reason"))
