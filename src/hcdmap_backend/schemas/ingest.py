@@ -50,16 +50,9 @@ class CameraStatusIn(BaseModel):
     ts: float
 
 
-class _Crossing(BaseModel):
-    camera_id: str
-    gid: str
-    plate_class: str = Field(alias="class")
-    ts: float
+class FusionTraceIn(BaseModel):
+    """A batch of fusion decisions; each item has ts, kind, gid, camera_id + kind fields."""
 
-    model_config = {"populate_by_name": True}
-
-
-class CheckpointCrossingsIn(BaseModel):
     event_id: str
     store_id: str
-    crossings: list[_Crossing]
+    items: list[dict] = Field(max_length=2000)

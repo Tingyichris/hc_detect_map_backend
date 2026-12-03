@@ -13,7 +13,7 @@ class SystemLog(Base, StoreScoped):
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     ts: Mapped[float] = mapped_column(Double, index=True)
-    category: Mapped[str] = mapped_column(String(16), index=True)  # mqtt|pi|server|api|error|client
+    category: Mapped[str] = mapped_column(String(16), index=True)  # mqtt|pi|server|fusion|api|error|client
     level: Mapped[str] = mapped_column(String(8), index=True)  # info | warn | error
     source: Mapped[str] = mapped_column(String(128), default="")
     message: Mapped[str] = mapped_column(String(255))

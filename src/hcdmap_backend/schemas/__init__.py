@@ -1,8 +1,8 @@
 from .ingest import (
     AnomalyIn,
     CameraStatusIn,
-    CheckpointCrossingsIn,
+    FusionTraceIn,
     PickupIn,
 )
 
-__all__ = ["PickupIn", "AnomalyIn", "CameraStatusIn", "CheckpointCrossingsIn"]
+__all__ = ["PickupIn", "AnomalyIn", "CameraStatusIn", "FusionTraceIn"]

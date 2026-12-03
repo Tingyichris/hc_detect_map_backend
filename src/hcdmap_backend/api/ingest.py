@@ -11,7 +11,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import Anomaly, Camera, PickupEvent, TableSession
-from ..schemas import AnomalyIn, CameraStatusIn, CheckpointCrossingsIn, PickupIn
+from ..logs.fusion import record_batch
+from ..schemas import AnomalyIn, CameraStatusIn, FusionTraceIn, PickupIn
 from ..settings import settings
 from ..sessions.lifecycle import attach_to_open_session
 from .deps import get_db, require_service_token
@@ -73,10 +74,9 @@ def ingest_camera_status(body: CameraStatusIn, db: Session = Depends(get_db)) ->
     return {"status": "ok"}
 
 
-@router.post("/checkpoint-crossings")
-def ingest_crossings(body: CheckpointCrossingsIn) -> dict:
-    # Optional audit stream. TODO: persist to a rolling table or drop if not needed.
-    return {"status": "ok", "count": len(body.crossings)}
+@router.post("/fusion-trace")
+def ingest_fusion_trace(body: FusionTraceIn) -> dict:
+    return {"status": "ok", "count": record_batch(body.event_id, body.items)}
 
 
 @router.post("/camera-snapshot")

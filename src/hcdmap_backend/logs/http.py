@@ -17,6 +17,8 @@ from .writer import record
 
 READ_METHODS = {"GET", "HEAD", "OPTIONS"}
 QUIET_PREFIXES = ("/api/logs",)
+# Sent about once a second; its content is logged as `fusion` rows, so log only failures.
+QUIET_INGEST = ("/api/ingest/fusion-trace",)
 
 
 def category_for(path: str) -> str:
@@ -30,7 +32,7 @@ def category_for(path: str) -> str:
 def should_log(method: str, path: str, status: int) -> bool:
     if status >= 400:
         return True
-    if path.startswith(QUIET_PREFIXES):
+    if path.startswith(QUIET_PREFIXES + QUIET_INGEST):
         return False
     return method not in READ_METHODS or path.startswith("/api/ingest/")
 

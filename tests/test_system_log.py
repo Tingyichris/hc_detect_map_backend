@@ -91,3 +91,24 @@ def test_frontend_errors_are_recorded():
     assert client.post("/api/logs/client", json=body, headers=headers).status_code == 204
     [row] = [row for row in writer._buffer if row["category"] == "client"]
     assert row["source"] == "/orders" and row["detail"]["user"] == "floor"
+
+
+def test_fusion_decisions_are_logged_once_under_their_gid():
+    writer._buffer.clear()
+    client = TestClient(create_app())
+    batch = {"event_id": "trace-1", "store_id": "store-001", "items": [
+        {"ts": 10.0, "kind": "handoff", "gid": "p_000002", "camera_id": "cam-3",
+         "from_camera": "cam-2", "skipped": None, "travel_s": 3.8, "expected_s": 6.1,
+         "source": "pi-a/cam-1", "plate_id": 569, "class": "orange"},
+        {"ts": 20.0, "kind": "decided", "gid": "p_000002", "camera_id": "cam-3",
+         "next_camera": "cam-4", "class": "orange", "billed": False, "reason": "unconfirmed"},
+    ]}
+    headers = {"Authorization": "Bearer dev-service-token"}
+    for _ in range(2):  # a retried batch is not logged twice
+        response = client.post("/api/ingest/fusion-trace", json=batch, headers=headers)
+        assert response.status_code == 200
+
+    handoff, decided = list(writer._buffer)
+    assert (handoff["category"], handoff["source"], handoff["ts"]) == ("fusion", "p_000002", 10.0)
+    assert "來自 cam-2" in handoff["message"] and "行車 3.8s" in handoff["message"]
+    assert decided["level"] == "warn" and "只被一台鏡頭看過" in decided["message"]
