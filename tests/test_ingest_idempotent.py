@@ -12,6 +12,7 @@ from hcdmap_backend.app import create_app
 from hcdmap_backend.models import Base, PickupEvent
 from hcdmap_backend.auth.accounts import password_hash
 from hcdmap_backend.models.user import User
+from hcdmap_backend.settings import settings
 
 engine = create_engine(
     "sqlite://",
@@ -59,7 +60,7 @@ PICKUP = {
     "method": "conservation",
     "segment": ["cam_t02", "cam_t03"],
 }
-HEADERS = {"Authorization": "Bearer dev-service-token"}
+HEADERS = {"Authorization": "Bearer " + settings.service_token}
 
 
 def test_same_event_id_posted_twice_creates_one_row(client):
@@ -96,7 +97,6 @@ def test_camera_source_identity_is_split_for_registry_display(client):
 
 def test_snapshot_and_aoi_round_trip(client, tmp_path, monkeypatch):
     from hcdmap_backend.api import cameras as camera_api
-    from hcdmap_backend.settings import settings
 
     settings.camera_snapshot_dir = str(tmp_path)
     published = []

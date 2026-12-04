@@ -1,25 +1,28 @@
+"""Backend settings: values from `constants.py`, overridable by HCDMAP_* env vars (start.py)."""
 from __future__ import annotations
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from . import constants as C
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="HCDMAP_", extra="ignore")
 
-    db_url: str = "mysql+pymysql://hcdmap:hcdmap@localhost:3306/hcdmap"
-    store_id: str = "store-001"
-    mqtt_host: str = "localhost"
-    mqtt_port: int = 1883
-    mqtt_username: str = ""
-    mqtt_password: str = ""
-    http_host: str = "0.0.0.0"
-    http_port: int = 8000
-    service_token: str = "dev-service-token"
-    floorplan_dir: str = "data/floorplans"
-    camera_snapshot_dir: str = "data/camera-snapshots"
-    cors_origins: str = "http://localhost:5173"
-    log_retention_days: int = 7
-    log_mqtt: bool = True
+    db_url: str = C.DB_URL
+    store_id: str = C.STORE_ID
+    mqtt_host: str = C.MQTT_HOST
+    mqtt_port: int = C.MQTT_PORT
+    mqtt_username: str = C.MQTT_USERNAME
+    mqtt_password: str = C.MQTT_PASSWORD
+    http_host: str = C.HTTP_HOST
+    http_port: int = C.HTTP_PORT
+    service_token: str = C.SERVICE_TOKEN
+    floorplan_dir: str = C.FLOORPLAN_DIR
+    camera_snapshot_dir: str = C.CAMERA_SNAPSHOT_DIR
+    cors_origins: str = C.CORS_ORIGINS
+    log_retention_days: int = C.LOG_RETENTION_DAYS
+    log_mqtt: bool = C.LOG_MQTT
 
     @property
     def cors_list(self) -> list[str]:

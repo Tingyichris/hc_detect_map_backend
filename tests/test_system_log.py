@@ -13,6 +13,7 @@ from hcdmap_backend.logs import writer
 from hcdmap_backend.logs.mqtt_listener import MqttTrafficLog
 from hcdmap_backend.models import Base, TableSeat
 from hcdmap_backend.models.user import User
+from hcdmap_backend.settings import settings
 
 engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
 TestSession = sessionmaker(bind=engine)
@@ -103,7 +104,7 @@ def test_fusion_decisions_are_logged_once_under_their_gid():
         {"ts": 20.0, "kind": "decided", "gid": "p_000002", "camera_id": "cam-3",
          "next_camera": "cam-4", "class": "orange", "billed": False, "reason": "unconfirmed"},
     ]}
-    headers = {"Authorization": "Bearer dev-service-token"}
+    headers = {"Authorization": "Bearer " + settings.service_token}
     for _ in range(2):  # a retried batch is not logged twice
         response = client.post("/api/ingest/fusion-trace", json=batch, headers=headers)
         assert response.status_code == 200

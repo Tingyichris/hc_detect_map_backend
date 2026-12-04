@@ -22,8 +22,9 @@ python -m hcdmap_backend                        # uvicorn :8000, Swagger at /doc
 pytest
 ```
 
-Settings come from `HCDMAP_*` env vars (see `config/backend.example.toml` for the list) via
-`settings.py` (pydantic-settings). Default `HCDMAP_DB_URL` targets the compose MariaDB.
+Settings live in `src/hcdmap_backend/constants.py` (production values, incl. credentials); edit
+and restart. `settings.py` lets `HCDMAP_*` env vars override them (only `start.py` /
+docker-compose do; production sets none). Alembic uses the same `settings.db_url`.
 
 ## Layout
 

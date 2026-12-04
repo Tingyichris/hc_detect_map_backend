@@ -1,21 +1,20 @@
 from __future__ import annotations
 
-import os
 from logging.config import fileConfig
 
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 from hcdmap_backend.models import Base
+from hcdmap_backend.settings import settings
 
 config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-if os.environ.get("HCDMAP_DB_URL"):
-    # ConfigParser treats percent signs in URL-encoded credentials as interpolation.
-    # Escape them for Alembic; SQLAlchemy receives the original single-percent URL.
-    config.set_main_option("sqlalchemy.url", os.environ["HCDMAP_DB_URL"].replace("%", "%%"))
+# ConfigParser treats percent signs in URL-encoded credentials as interpolation.
+# Escape them for Alembic; SQLAlchemy receives the original single-percent URL.
+config.set_main_option("sqlalchemy.url", settings.db_url.replace("%", "%%"))
 
 target_metadata = Base.metadata
 
