@@ -34,21 +34,18 @@ Settings come from `HCDMAP_*` env vars (see `config/backend.example.toml` for th
 | `models/` | SQLAlchemy tables. Every business row carries `store_id` (`StoreScoped` mixin). |
 | `schemas/` | pydantic request/response models — mirror `docs/api-contract.md`. |
 | `api/ingest.py` | result feed from the fusion server. **Idempotent**: `event_id` unique, upsert. Service-token auth. |
-| `api/maps.py` | versioned map CRUD; `activate` publishes the `config/map` signal via `config_signal/`. |
+| `api/maps.py` | map CRUD (one record per map); `activate` publishes the `config/map` signal via `config_signal/`. |
 | `api/sessions.py` | table-session lifecycle, bill = `plate_classes.price` × counts (frozen at close). |
-| `api/review.py` / `api/corrections.py` | low-confidence pickup queue; audited manual tally fixes. |
+| `api/review.py` | low-confidence pickup queue. |
 | `sessions/lifecycle.py` | session state machine; a pickup auto-attaches to the table's open session. |
-| `pos/` | `PosAdapter` interface + `ManualPosAdapter` (default: dashboard buttons). `RealPosAdapter` TBD. |
 | `config_signal/publisher.py` | paho-mqtt retained publish of the map-reload signal. |
 | `logs/` | `system_log` table: buffered writer, HTTP request/error middleware, MQTT plate/camera traffic listener (started in `__main__`). |
-| `auth/` | STUB — users (`floor` / `manager`), service token, WS token. `api/deps.py` currently accepts any header. |
+| `auth/` | accounts (viewer / manager), scrypt password hashes, session tokens; `api/deps.py` holds the auth dependencies. |
 
 ## Rules
 
 - `api/ingest.py` is the ONLY automated writer of `pickup_events`. Retries and a fusion
   restart re-POST the same `event_id` → do nothing. Never make ingest non-idempotent.
-- A correction writes a `corrections` row and adjusts the *derived* tally — it never edits a
-  `pickup_events` row.
 - `maps` keeps one row per map (`doc.map_id`), overwritten on save; there is no version history.
   `version` is only an increasing revision for the reload signal. Exactly one row per store has `active=True`.
 - Bills are derived on read; only a closed `table_sessions` row stores frozen totals.

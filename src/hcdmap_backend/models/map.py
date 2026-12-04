@@ -7,7 +7,7 @@ from .base import Base, StoreScoped
 
 
 class MapVersion(Base, StoreScoped):
-    """Immutable versioned map config from the editor. `active` marks the live one."""
+    """One record per map (`doc.map_id`), overwritten on save. `active` marks the live one."""
 
     __tablename__ = "maps"
 
@@ -15,7 +15,7 @@ class MapVersion(Base, StoreScoped):
     version: Mapped[int] = mapped_column(Integer)
     active: Mapped[bool] = mapped_column(Boolean, default=False)
     floorplan_image_id: Mapped[str] = mapped_column(String(64))
-    # Full document as defined in shared/map-schema.md (path_px, cameras, ...).
+    # Full document as defined in docs/map-schema.md (path_px, cameras, ...).
     doc: Mapped[dict] = mapped_column(JSON)
     author: Mapped[str | None] = mapped_column(String(64))
 

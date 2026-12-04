@@ -67,28 +67,25 @@ live state cleared) · `map` (new map version; live plates kept).
 
 ## 2. `frontend → backend` REST
 
-Auth: user login (cookie/JWT), roles `floor` and `manager`.
+Auth: `Authorization: Bearer <token>` from `POST /api/auth/login`; roles viewer and manager.
 
 | Method | Path | Notes |
 |--------|------|-------|
-| `GET`  | `/api/maps` | list versions |
+| `GET`  | `/api/maps` | list maps (one record per map) |
 | `GET`  | `/api/maps/current` | active map (also fetched by fusion) |
 | `GET`  | `/api/maps/{version}` | one version |
-| `POST` | `/api/maps` | save new version (from editor); publishes `sushi/<store>/config/map` |
+| `POST` | `/api/maps` | save a map (from editor); publishes `sushi/<store>/config/map` when it is active |
 | `POST` | `/api/maps/{version}/activate` | make a version active |
 | `POST` | `/api/floorplans` | upload floor-plan image (multipart) → returns id/url |
 | `GET`  | `/api/cameras` | registry + last-seen + reliability stats |
 | `GET`  | `/api/plate-classes` / `PUT` `/api/plate-classes` | class → price, colour |
 | `GET`  | `/api/sessions?status=open` | table sessions |
-| `POST` | `/api/sessions/{table_id}/open` · `/close` | manual lifecycle (until POS wired) |
+| `POST` | `/api/sessions/{table_id}/open` · `/close` | manual lifecycle |
 | `GET`  | `/api/sessions/{id}` | full session incl. pickup list + bill |
-| `POST` | `/api/sessions/{id}/reconcile` | attach POS/manual count, record discrepancy |
-| `GET`  | `/api/pickups?session_id=` / `?table_id=` / `?since=` | |
 | `GET`  | `/api/anomalies?status=open` | |
 | `GET`  | `/api/review` | review queue (low-confidence / unattributed pickups) |
 | `POST` | `/api/review/{id}/assign` | `{table_id}` |
 | `POST` | `/api/review/{id}/dismiss` | |
-| `POST` | `/api/corrections` | staff add/remove a plate on a table; `{table_id, delta, class, reason, user}` — always logged |
 | `GET`  | `/api/health` | pipeline health: broker, server heartbeat, per-Pi last-seen, processing lag |
 | `POST` / `PATCH` / `DELETE` | `/api/table-seats[/{id}]` | manager only; `{code}`. A rename moves orders, pickups, corrections and map cameras to the new number (409 while the seat is open); delete is refused while the seat is open or bound to a camera |
 | `GET`  | `/api/table-seats/status` | every registered seat with its open order and bound cameras |
@@ -124,7 +121,3 @@ Server → client messages:
 `s` is normalised arc-length `[0, 1)` along the track polyline. The frontend converts `s`
 to an `(x, y)` pixel on the floor-plan image using the same polyline from `GET /api/maps/current`.
 
-## 4. `frontend → backend` WebSocket  (`/api/ws`)
-
-Push for persisted-data changes the dashboard cares about: `session_updated`,
-`anomaly_opened`, `review_item_added`, `health_changed`. Frontend still reads full state via REST.

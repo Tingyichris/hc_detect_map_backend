@@ -1,4 +1,4 @@
-"""Table-session lifecycle + bills + POS reconcile. STUB bodies; shapes match docs/api-contract.md."""
+"""Table-session list, close, detail and removal; bills are derived from plate prices."""
 from __future__ import annotations
 
 from datetime import datetime
@@ -56,7 +56,6 @@ def close_session(
     counts: dict[str, int] = {}
     for p in pickups:
         counts[p.plate_class] = counts.get(p.plate_class, 0) + 1
-    # TODO: apply corrections rows on top of counts
     row.counts_by_class = counts
     row.total_plates = sum(counts.values())
     row.bill = total_bill(plate_prices(db, settings.store_id), counts)
@@ -89,17 +88,6 @@ def get_session(session_id: int, db: Session = Depends(get_db)) -> dict:
             for p in pickups
         ],
     }
-
-
-@router.post("/{session_id}/reconcile")
-def reconcile(session_id: int, reconciled_count: int, db: Session = Depends(get_db)) -> dict:
-    row = db.get(TableSession, session_id)
-    if row is None or row.store_id != settings.store_id:
-        raise HTTPException(404, "no such session")
-    row.reconciled_count = reconciled_count
-    row.discrepancy = (row.total_plates or 0) - reconciled_count
-    db.flush()
-    return {"id": row.id, "discrepancy": row.discrepancy}
 
 
 @router.delete("/{session_id}")

@@ -6,13 +6,10 @@ the plate entered, when it left and how long it was in view.
 from __future__ import annotations
 
 import json
-import logging
 import time
 
 from ..settings import settings
 from .writer import record
-
-log = logging.getLogger(__name__)
 
 TOPICS = [("sushi/+/events/+", 1), ("sushi/+/status/+", 1)]
 ENTRY_MEMORY_S = 600.0

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -24,13 +24,3 @@ def list_anomalies(status: str = "open", db: Session = Depends(get_db)) -> list[
          "ts": a.ts, "severity": a.severity, "status": a.status}
         for a in rows
     ]
-
-
-@router.post("/{anomaly_id}/ack")
-def ack(anomaly_id: int, db: Session = Depends(get_db)) -> dict:
-    row = db.get(Anomaly, anomaly_id)
-    if row is None:
-        raise HTTPException(404, "no such anomaly")
-    row.status = "acknowledged"
-    db.flush()
-    return {"id": row.id, "status": row.status}

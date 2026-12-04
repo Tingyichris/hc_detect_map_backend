@@ -1,7 +1,6 @@
 """Table-session state machine.
 
 A session runs from seat to clear. Pickups attach to the table's currently-open session.
-Clear signal priority: POS (when wired) > manual dashboard button > auto-heuristic nudge only.
 """
 from __future__ import annotations
 

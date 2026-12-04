@@ -25,7 +25,6 @@ def camera_payload(camera: Camera, now: datetime | None = None) -> dict | None:
         return None
     current = now or datetime.now(UTC).replace(tzinfo=None)
     age_s = max(0.0, (current - camera.last_seen_at).total_seconds())
-    state = camera.state
     snapshot_available = bool(camera.snapshot_path and Path(camera.snapshot_path).is_file())
     return {
         "id": camera.id,
@@ -34,7 +33,7 @@ def camera_payload(camera: Camera, now: datetime | None = None) -> dict | None:
         "camera_id": camera.local_camera_id,
         "role": camera.role,
         "table_id": camera.table_id,
-        "state": state,
+        "state": camera.state,
         "reported_state": camera.state,
         "last_reason": camera.last_reason,
         "last_seen_at": camera.last_seen_at,

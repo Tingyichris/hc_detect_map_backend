@@ -67,24 +67,6 @@ async def upload_floorplan(
     }
 
 
-@router.get("/{fid}")
-def get_floorplan(
-    fid: str,
-    _user: dict = Depends(require_user),
-    db: Session = Depends(get_db),
-) -> dict:
-    row = db.get(Floorplan, fid)
-    if row is None or row.store_id != settings.store_id:
-        raise HTTPException(404, "no such floorplan")
-    return {
-        "id": row.id,
-        "filename": row.filename,
-        "width_px": row.width_px,
-        "height_px": row.height_px,
-        "url": f"/api/floorplans/{row.id}/file",
-    }
-
-
 @router.get("/{fid}/file")
 def get_floorplan_file(fid: str, db: Session = Depends(get_db)) -> FileResponse:
     row = db.get(Floorplan, fid)

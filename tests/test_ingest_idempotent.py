@@ -3,13 +3,13 @@ from __future__ import annotations
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from hcdmap_backend.api.deps import get_db
 from hcdmap_backend.app import create_app
-from hcdmap_backend.models import Base
+from hcdmap_backend.models import Base, PickupEvent
 from hcdmap_backend.auth.accounts import password_hash
 from hcdmap_backend.models.user import User
 
@@ -67,8 +67,9 @@ def test_same_event_id_posted_twice_creates_one_row(client):
     r2 = client.post("/api/ingest/pickups", json=PICKUP, headers=HEADERS)
     assert r1.json()["status"] == "ok"
     assert r2.json()["status"] == "duplicate"
-    rows = client.get("/api/pickups", headers=auth_headers(client)).json()
-    assert len([x for x in rows if x["gid"] == "p_000001"]) == 1
+    with TestSession() as db:
+        rows = db.scalars(select(PickupEvent).where(PickupEvent.gid == "p_000001")).all()
+    assert len(rows) == 1
 
 
 def test_bad_service_token_rejected(client):

@@ -7,8 +7,6 @@ from ..auth.accounts import session_user
 from ..db import get_db
 from ..settings import settings
 
-DbDep = Depends(get_db)
-
 
 def require_service_token(authorization: str = Header(default="")) -> None:
     """Auth for the server -> backend ingest feed (shared secret)."""
@@ -40,6 +38,5 @@ def require_manager(user: dict = Depends(require_signed_in)) -> dict:
 
 
 __all__ = [
-    "get_db", "Session", "require_service_token", "require_signed_in", "require_user",
-    "require_manager",
+    "get_db", "require_service_token", "require_signed_in", "require_user", "require_manager",
 ]
