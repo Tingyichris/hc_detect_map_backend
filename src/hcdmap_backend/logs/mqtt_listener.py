@@ -54,6 +54,9 @@ class MqttTrafficLog:
             detail.update(entered_at=entered_at, left_at=now,
                           duration_s=round(now - entered_at, 2) if entered_at else None)
             record("mqtt", "info", source, f"{label} {END_MESSAGES[event]}", detail, now)
+        elif event == "update" and payload.get("dish"):
+            dish = payload.get("dish_name") or payload["dish"]
+            record("mqtt", "info", source, f"{label} 認出菜名：{dish}", detail, now)
         else:
             record("mqtt", "info", source, f"{label} {event}", detail, now)
         if len(self.entries) > 2000:

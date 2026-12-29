@@ -23,6 +23,7 @@ def queue(db: Session = Depends(get_db)) -> list[dict]:
     ).all()
     return [
         {"id": r.id, "gid": r.gid, "suggested_table": r.table_id, "class": r.plate_class,
+         "dish": r.dish, "dish_name": r.dish_name,
          "ts": r.ts, "confidence": r.confidence, "method": r.method,
          "segment": [r.segment_upstream, r.segment_downstream], "camera_id": r.camera_id}
         for r in rows

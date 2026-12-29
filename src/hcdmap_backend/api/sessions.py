@@ -83,7 +83,8 @@ def get_session(session_id: int, db: Session = Depends(get_db)) -> dict:
         "bill": row.bill,
         "integrity": row.integrity,
         "pickups": [
-            {"gid": p.gid, "class": p.plate_class, "ts": p.ts, "confidence": p.confidence,
+            {"gid": p.gid, "class": p.plate_class, "dish": p.dish, "dish_name": p.dish_name,
+             "ts": p.ts, "confidence": p.confidence,
              "method": p.method, "camera_id": p.camera_id, "review_status": p.review_status}
             for p in pickups
         ],

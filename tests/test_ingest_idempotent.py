@@ -1,6 +1,8 @@
 """Idempotency of the pickup ingest feed, against an in-memory SQLite DB."""
 from __future__ import annotations
 
+from datetime import datetime
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
@@ -9,7 +11,7 @@ from sqlalchemy.pool import StaticPool
 
 from hcdmap_backend.api.deps import get_db
 from hcdmap_backend.app import create_app
-from hcdmap_backend.models import Base, PickupEvent
+from hcdmap_backend.models import Base, PickupEvent, TableSession
 from hcdmap_backend.auth.accounts import password_hash
 from hcdmap_backend.models.user import User
 from hcdmap_backend.settings import settings
@@ -71,6 +73,39 @@ def test_same_event_id_posted_twice_creates_one_row(client):
     with TestSession() as db:
         rows = db.scalars(select(PickupEvent).where(PickupEvent.gid == "p_000001")).all()
     assert len(rows) == 1
+
+
+def test_dish_is_optional_and_never_blocks_a_pickup(client):
+    posted = [
+        {**PICKUP, "event_id": "dish-1", "dish": "d005", "dish_name": "鮭魚"},
+        {**PICKUP, "event_id": "dish-2", "dish": "d" * 99, "dish_name": "鮭" * 99},
+        {**PICKUP, "event_id": "dish-3"},
+    ]
+    for body in posted:
+        response = client.post("/api/ingest/pickups", json=body, headers=HEADERS)
+        assert response.json()["status"] == "ok"
+    with TestSession() as db:
+        rows = {row.event_id: row for row in db.scalars(select(PickupEvent))}
+    assert (rows["dish-1"].dish, rows["dish-1"].dish_name) == ("d005", "鮭魚")
+    assert (len(rows["dish-2"].dish), len(rows["dish-2"].dish_name)) == (32, 64)
+    assert rows["dish-3"].dish is None
+
+
+def test_review_and_order_detail_return_the_dish(client):
+    user = auth_headers(client)
+    with TestSession() as db:
+        order = TableSession(store_id="store-001", table_id="T09", status="open",
+                             opened_at=datetime(2020, 1, 1))
+        db.add(order)
+        db.commit()
+        order_id = order.id
+    body = {**PICKUP, "event_id": "dish-9", "gid": "p_000009", "table_id": "T09",
+            "confidence": 0.5, "dish": "d002", "dish_name": "烤飯糰"}
+    client.post("/api/ingest/pickups", json=body, headers=HEADERS)
+    detail = client.get(f"/api/sessions/{order_id}", headers=user).json()["pickups"]
+    assert [(p["class"], p["dish_name"]) for p in detail] == [("gold", "烤飯糰")]
+    queue = client.get("/api/review", headers=user).json()
+    assert [r["dish_name"] for r in queue if r["gid"] == "p_000009"] == ["烤飯糰"]
 
 
 def test_bad_service_token_rejected(client):

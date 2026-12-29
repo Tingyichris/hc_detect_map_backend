@@ -62,6 +62,14 @@ def test_mqtt_exit_is_paired_with_its_entry():
     assert (status["level"], status["message"]) == ("warn", "cam-2 鏡頭離線")
 
 
+def test_recognised_dish_is_logged_by_name():
+    writer._buffer.clear()
+    body = '{"event":"update","plate_id":7,"class":"red","dish":"d005","dish_name":"鮭魚"}'
+    MqttTrafficLog().handle("sushi/pi-a/events/cam-2", body.encode(), 100.0)
+    [row] = list(writer._buffer)
+    assert row["message"] == "cam-2 盤子 #7（red） 認出菜名：鮭魚"
+
+
 def test_actions_and_crashes_are_logged_and_readable_by_managers_only():
     writer._buffer.clear()
     client, headers = _client("boss")

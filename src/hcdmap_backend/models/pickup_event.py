@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from sqlalchemy import Boolean, Double, Float, Index, String
+from sqlalchemy.dialects.mysql import VARCHAR
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .base import Base, StoreScoped
@@ -19,6 +20,12 @@ class PickupEvent(Base, StoreScoped):
     table_id: Mapped[str | None] = mapped_column("t_id", String(32), index=True)
     camera_id: Mapped[str] = mapped_column("c_id", String(64))
     plate_class: Mapped[str] = mapped_column(String(32))
+    # Display only; bills use plate_class. NULL = recorded without dish recognition,
+    # "unknown" = no camera could tell.
+    dish: Mapped[str | None] = mapped_column(String(32), default=None)
+    dish_name: Mapped[str | None] = mapped_column(
+        String(64).with_variant(VARCHAR(64, charset="utf8mb4"), "mysql", "mariadb"), default=None
+    )
     ts: Mapped[float] = mapped_column("eventtime", Double, index=True)
     confidence: Mapped[float] = mapped_column(Float)
     method: Mapped[str] = mapped_column(String(32))          # conservation | offbelt_confirmed | occluded_suspect

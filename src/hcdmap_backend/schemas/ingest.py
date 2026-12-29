@@ -19,6 +19,8 @@ class PickupIn(BaseModel):
     segment: tuple[str, str]
     kitchen_removal: bool = False
     integrity: Literal["ok", "estimated", "degraded"] = "ok"
+    dish: str | None = None
+    dish_name: str | None = None
 
     model_config = {"populate_by_name": True}
 

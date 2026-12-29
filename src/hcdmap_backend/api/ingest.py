@@ -33,6 +33,9 @@ def ingest_pickup(body: PickupIn, db: Session = Depends(get_db)) -> dict:
         table_id=body.table_id,
         camera_id=body.camera_id,
         plate_class=body.plate_class,
+        # Cut to the column size: a long name must never block a pickup.
+        dish=body.dish[:32] if body.dish else None,
+        dish_name=body.dish_name[:64] if body.dish_name else None,
         ts=body.ts,
         confidence=body.confidence,
         method=body.method,
